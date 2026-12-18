@@ -40,7 +40,7 @@ workspace "Платформа зваженого рейтингування фі
             catalog = container "Сервіс каталогу" "Пошук фільмів, кеш даних OMDb, списки переглянутого" "Go"
             review = container "Сервіс відгуків і рейтингу" "Відгуки, зважений рейтинг, модерація та заморозка" "Go"
 
-            db = container "База даних movie_rating" "Окрема схема на кожен сервіс: users, catalog, reviews" "Amazon RDS for MySQL" "Database"
+            db = container "База даних movie_rating" "Окрема схема на кожен сервіс: users, catalog, reviews" "Amazon RDS for PostgreSQL" "Database"
             media = container "Сховище зображень" "Фото до відгуків, до 10 МБ" "Amazon S3" "Database"
         }
 
@@ -130,7 +130,7 @@ workspace "Платформа зваженого рейтингування фі
                         sidecarReview = infrastructureNode "Sidecar відгуків" "Проксі service mesh" "Consul sidecar"
                     }
                 }
-                deploymentNode "Amazon RDS" "" "MySQL 8, Multi-AZ" {
+                deploymentNode "Amazon RDS" "" "PostgreSQL 16, Multi-AZ" {
                     dbInst = containerInstance db
                 }
                 deploymentNode "Amazon S3" "" "Об'єктне сховище" {
@@ -173,13 +173,25 @@ workspace "Платформа зваженого рейтингування фі
             autoLayout tb
         }
 
-        dynamic platform "SearchMovie" "Динамічна діаграма UC-02 «Знайти фільм»" {
+        dynamic platform "SearchMovie" "Динамічна діаграма UC-02 «Знайти фільм»: основний сценарій" {
             user -> web "Вводить назву фільму"
             web -> catalog "Запитує пошук за назвою"
             catalog -> omdb "Шукає фільми за назвою"
             catalog -> db "Оновлює кеш фільмів"
             catalog -> review "Запитує зважені рейтинги знайдених фільмів"
             review -> db "Читає відгуки, що враховуються"
+            review -> catalog "Повертає рейтинги"
+            catalog -> web "Повертає перелік фільмів із рейтингами"
+            web -> user "Показує перелік фільмів"
+            autoLayout lr
+        }
+
+        dynamic platform "SearchMovieOmdbDown" "Динамічна діаграма UC-02: гілка «OMDb API недоступний»" {
+            user -> web "Вводить назву фільму"
+            web -> catalog "Запитує пошук за назвою"
+            catalog -> omdb "Шукає фільми за назвою"
+            catalog -> web "Повідомляє, що каталог недоступний"
+            web -> user "Показує повідомлення"
             autoLayout lr
         }
 
